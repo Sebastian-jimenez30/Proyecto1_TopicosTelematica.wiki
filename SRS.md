@@ -1,4 +1,3 @@
-
 #  Documento de Requerimientos de Software (SRS)
 
 ## Proyecto 1: Middleware Orientado a Mensajes (MOM)  
@@ -63,6 +62,7 @@ El sistema será capaz de:
 
 ## 4. Casos de uso
 
+A continuación, se describen los principales casos de uso del sistema agrupados por actor:
 
 ### Actor: Usuario
 - Autenticarse.
@@ -76,7 +76,7 @@ El sistema será capaz de:
 - Particionar mensajes.
 - Recuperarse de fallos.
 
-![CasoUsoDiagram](https://github.com/user-attachments/assets/f9b20bcf-f569-44d2-ba3b-85d96ce294c0)
+![CasoUsoDiagram](https://github.com/user-attachments/assets/f55a8b0d-5f92-44d9-8e4e-037586213f86)
 
 
 ---
@@ -119,4 +119,27 @@ El sistema será capaz de:
 - Usa gRPC para replicar, particionar y sincronizar nodos.
 - Administra colas/tópicos internamente.
 - Gestiona la tolerancia a fallos y disponibilidad.
+
+
+
+---
+
+## 8. Diagramas complementarios
+
+### Diagrama de Clases (UML)
+Representa las entidades principales del modelo de datos y sus relaciones.
+
+![ClasesDiagram](https://github.com/user-attachments/assets/73ebdbe2-3303-4112-8d00-040211ad5ffc)
+
+
+### Diagrama de Actividades
+Describe el flujo detallado de procesos como el envío de mensajes.
+
+![ActividadesDiagram](https://github.com/user-attachments/assets/f93c5ee1-b0e0-4caf-86d8-1a6c4ee15cb3)
+
+
+### Diagrama de Contexto (C4 - Nivel 1)
+Visualiza la relación del sistema MOM con los actores y sistemas externos.
+
+![Contexto](https://github.com/user-attachments/assets/ee0671d5-149f-4505-bfff-4d761c400c6a)
 
