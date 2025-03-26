@@ -1,5 +1,5 @@
 
-# 📄 Documento de Requerimientos de Software (SRS)
+#  Documento de Requerimientos de Software (SRS)
 
 ## Proyecto 1: Middleware Orientado a Mensajes (MOM)  
 **Curso:** ST0263 - Tópicos Especiales en Telemática  
@@ -63,7 +63,6 @@ El sistema será capaz de:
 
 ## 4. Casos de uso
 
-Ver diagrama UML en la documentación gráfica. A continuación, se describen los principales casos de uso del sistema agrupados por actor:
 
 ### Actor: Usuario
 - Autenticarse.
@@ -76,6 +75,9 @@ Ver diagrama UML en la documentación gráfica. A continuación, se describen lo
 - Replicar colas y tópicos.
 - Particionar mensajes.
 - Recuperarse de fallos.
+
+![CasoUsoDiagram](https://github.com/user-attachments/assets/f9b20bcf-f569-44d2-ba3b-85d96ce294c0)
+
 
 ---
 
