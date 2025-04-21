@@ -36,6 +36,9 @@ Cada nodo MOM:
 
 El sistema puede ejecutarse en entornos locales o distribuidos en máquinas diferentes. Se prueba localmente en WSL/Linux. Cada servidor MOM escucha en un puerto gRPC diferente y el gateway se comunica con ellos.
 
+A continuacion se muestra el diagrama de despliegue, que se realiza en AWS.
+![despliegue](https://github.com/user-attachments/assets/24f6a118-65b4-4253-8d52-b1bdb2e42edf)
+
 ---
 
 ## 3. Diseño de APIs
