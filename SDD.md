@@ -23,12 +23,14 @@ Cada nodo MOM:
 
 ## 2. Diagramas de Arquitectura
 
-### 2.1 Diagrama de Componentes (actualizado)
+### 2.1 Diagrama de Componentes
 
-- **Gateway REST (Go):** Expuesto en `localhost:8080`, orquesta todas las peticiones.
-- **gRPC MOM Server (C++):** Uno por cada nodo (mom1:50051, mom2:50052, mom3:50053).
+- **Gateway REST (Go):**  Orquesta todas las peticiones.
+- **gRPC MOM Server (C++):** Uno por cada nodo.
 - **Base de datos SQLite:** Independiente por nodo.
 - **Cluster Manager:** Determina el nodo responsable por recurso y maneja la replicación.
+
+![ComponentDiagram](https://github.com/user-attachments/assets/7d65f6c9-5e76-4832-938f-d913934fd3da)
 
 ### 2.2 Despliegue
 
