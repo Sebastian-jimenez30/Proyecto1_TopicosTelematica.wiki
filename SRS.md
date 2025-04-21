@@ -86,7 +86,8 @@ El sistema MOM es un middleware distribuido que permite:
 - Replicar operaciones a nodos vecinos.
 - Balancear carga entre nodos.
 
-> 🔧 [Insertar aquí el diagrama UML de casos de uso generado]
+
+![casouso](https://github.com/user-attachments/assets/ae2a2f7d-01f8-4fe3-b1ca-4bbe7339c4f4)
 
 ---
 
@@ -143,18 +144,21 @@ El sistema MOM es un middleware distribuido que permite:
 ### Diagrama de Clases (UML)
 Describe las clases principales del backend MOM: `Usuario`, `Mensaje`, `Cola`, `Tópico`, `Persistencia`, `Broker`, etc.
 
- [Insertar aquí el diagrama de clases actualizado]
+
+![DiagramaDeClases_MOM](https://github.com/user-attachments/assets/8802f3b7-d323-4702-93be-53805db68bef)
 
 
 ### Diagrama de Actividades
 Describe el flujo de creación de colas, envío de mensajes y replicación.
 
-👉 [Insertar aquí el diagrama de actividades]
+![DiagramaDeActividadesMOM](https://github.com/user-attachments/assets/8d8a4cc0-e58b-45c0-b9bc-c0ef6e566663)
+
 
 ### Diagrama de Contexto (C4 - Nivel 1)
 Muestra el entorno del sistema: clientes, nodos MOM, servicios externos (GitHub, logs, etc.).
 
-👉 [Insertar aquí el diagrama de contexto]
+
+![Contexto](https://github.com/user-attachments/assets/e1a836a3-9cba-4820-aa86-cdf4b4e75219)
 
 ---
 
