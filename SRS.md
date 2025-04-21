@@ -9,19 +9,22 @@
 
 ## 1. Introducción
 
-El presente documento detalla los requerimientos funcionales y no funcionales del proyecto de desarrollo de un Middleware Orientado a Mensajes (MOM). Este middleware facilitará la comunicación asincrónica entre aplicaciones distribuidas, soportando tópicos y colas como mecanismos de entrega de mensajes. El sistema estará desplegado en un entorno clúster en Amazon AWS y permitirá tanto conexiones REST (cliente–MOM) como gRPC (MOM–MOM).
+Este documento presenta los requerimientos funcionales y no funcionales del sistema desarrollado: un **Middleware Orientado a Mensajes (MOM)** distribuido, que permite la comunicación asincrónica entre productores y consumidores mediante colas y tópicos.  
+El sistema opera sobre múltiples nodos MOM desarrollados en C++, expuestos a través de una API Gateway REST en Go. El clúster soporta **replicación activa**, **particionamiento determinista**, **autenticación con JWT**, y **persistencia en SQLite**.
 
 ---
 
 ## 2. Descripción general
 
-El sistema será capaz de:
-- Autenticar usuarios.
-- Gestionar colas y tópicos (crear, listar, eliminar).
-- Enviar y recibir mensajes.
-- Replicar y particionar recursos en un clúster de nodos MOM.
-- Garantizar disponibilidad y tolerancia a fallos.
-- Operar de forma transparente y segura.
+El sistema MOM es un middleware distribuido que permite:
+
+- Autenticación y autorización de usuarios.
+- Gestión de colas y tópicos (crear, listar, eliminar).
+- Envío y consumo de mensajes desde colas (modo *pull*) y tópicos (modo *push* tipo batch).
+- Replicación entre nodos para alta disponibilidad.
+- Particionamiento determinista de recursos con hashing.
+- Almacenamiento persistente de mensajes y usuarios en SQLite.
+- Tolerancia a fallos mediante réplicas y múltiples nodos operativos.
 
 ---
 
@@ -31,16 +34,17 @@ El sistema será capaz de:
 
 | Código | Descripción |
 |--------|-------------|
-| RF1 | Autenticación de usuarios para acceder al sistema. |
-| RF2 | Crear, listar y eliminar tópicos. |
-| RF3 | Crear, listar y eliminar colas. |
-| RF4 | Enviar mensajes a tópicos y colas. |
-| RF5 | Recibir mensajes desde tópicos y colas. |
-| RF6 | Asociar toda acción con un usuario autenticado. |
-| RF7 | Exponer API REST para comunicación cliente–MOM. |
-| RF8 | Usar gRPC para comunicación MOM–MOM. |
-| RF9 | Soportar conexiones persistentes y sin estado. |
-| RF10 | Implementar persistencia de mensajes. |
+| RF1 | Autenticación de usuarios con nombre de usuario y contraseña. |
+| RF2 | Crear, listar y eliminar tópicos por usuarios autenticados. |
+| RF3 | Crear, listar y eliminar colas por usuarios autenticados. |
+| RF4 | Enviar mensajes a colas y tópicos. |
+| RF5 | Consumir mensajes desde colas y tópicos. |
+| RF6 | Autorizar a otros usuarios para consumir desde colas. |
+| RF7 | Suscribir a usuarios a tópicos. |
+| RF8 | Replicar todos los cambios relevantes a otros nodos MOM. |
+| RF9 | Usar API REST para la interfaz cliente–MOM. |
+| RF10 | Usar gRPC para comunicación entre nodos MOM. |
+| RF11 | Almacenar información persistente (mensajes, usuarios, tokens, autorizaciones). |
 
 ---
 
@@ -48,98 +52,125 @@ El sistema será capaz de:
 
 | Código | Descripción |
 |--------|-------------|
-| RNF1 | Cifrado en la comunicación (opcional pero recomendado). |
-| RNF2 | Implementar tolerancia a fallos (servidores y mensajes). |
-| RNF3 | Permitir escalabilidad horizontal con múltiples nodos. |
-| RNF4 | Soportar replicación y particionamiento de colas/tópicos. |
-| RNF5 | Soporte para múltiples usuarios simultáneos. |
-| RNF6 | Transparencia frente a ubicación y cantidad de nodos. |
-| RNF7 | Diseño extensible para incorporar nuevas funcionalidades. |
-| RNF8 | Procesamiento eficiente y baja latencia. |
-| RNF9 | Despliegue en entorno virtualizado AWS. |
+| RNF1 | El sistema debe permitir replicación y particionamiento transparente. |
+| RNF2 | La comunicación entre cliente y MOM debe ser segura (autenticación con JWT). |
+| RNF3 | El sistema debe escalar horizontalmente mediante nuevos nodos. |
+| RNF4 | El fallo de un nodo no debe afectar la disponibilidad general. |
+| RNF5 | Los usuarios no deben notar la distribución interna del sistema. |
+| RNF6 | La latencia debe ser baja en operaciones comunes (< 300 ms). |
+| RNF7 | El sistema debe ser portable a entornos en la nube o locales. |
+| RNF8 | El diseño debe permitir extensibilidad para futuras mejoras. |
 
 ---
 
 ## 4. Casos de uso
 
-A continuación, se describen los principales casos de uso del sistema agrupados por actor:
-
 ### Actor: Usuario
-- Autenticarse.
-- Crear, listar y eliminar colas.
-- Crear, listar y eliminar tópicos.
-- Enviar y recibir mensajes.
-- Establecer conexión persistente o sin estado.
+- Registrarse y autenticarse.
+- Crear, eliminar y listar colas y tópicos.
+- Enviar mensajes.
+- Leer mensajes de colas.
+- Leer mensajes de tópicos (batch).
+- Autorizar consumidores (en colas).
+- Suscribirse a tópicos.
 
 ### Actor: Nodo MOM
-- Replicar colas y tópicos.
-- Particionar mensajes.
-- Recuperarse de fallos.
+- Crear, replicar y eliminar colas y tópicos.
+- Almacenar mensajes con persistencia.
+- Enviar y replicar mensajes a otros nodos.
+- Validar tokens JWT de usuarios.
 
-![CasoUsoDiagram](https://github.com/user-attachments/assets/f55a8b0d-5f92-44d9-8e4e-037586213f86)
+### Actor: Gateway API (Go)
+- Determinar el nodo responsable de un recurso.
+- Enrutar llamadas REST hacia gRPC.
+- Replicar operaciones a nodos vecinos.
+- Balancear carga entre nodos.
 
+> 🔧 [Insertar aquí el diagrama UML de casos de uso generado]
 
 ---
 
 ## 5. Reglas de negocio
 
-1. Solo usuarios autenticados pueden operar sobre el sistema.
-2. Un usuario solo puede eliminar recursos que haya creado.
-3. Toda acción debe asociarse a un usuario.
-4. Los nombres de colas/tópicos deben ser únicos.
-5. Mensajes deben tener control de acceso.
-6. Los mensajes en colas son consumidos una sola vez.
-7. Los mensajes en tópicos son entregados a múltiples suscriptores.
-8. Cada partición debe tener al menos una réplica.
-9. Fallos de nodos no deben implicar pérdida de mensajes.
+1. Solo los usuarios autenticados pueden interactuar con el sistema.
+2. Los recursos (colas/tópicos) solo pueden ser eliminados por su creador.
+3. Cada acción se registra y se asocia a un token válido.
+4. Los nombres de colas y tópicos deben ser únicos a nivel de sistema.
+5. Las colas permiten solo un consumidor por mensaje (modo pull).
+6. Los tópicos permiten múltiples consumidores (modo broadcast).
+7. Cada mensaje se almacena con su creador, canal, y timestamp.
+8. La replicación es obligatoria antes de confirmar una operación crítica.
+9. El gateway REST en Go debe ser el único punto de entrada para clientes.
 
 ---
 
 ## 6. Restricciones
 
-- La comunicación cliente–MOM será por REST.
-- La comunicación MOM–MOM será por gRPC.
-- Se debe desplegar en AWS Academy con VMs.
-- El código estará en GitHub, con roles bien definidos.
-- No se requiere interfaz gráfica.
-- La app de prueba será basada en el ejemplo de RabbitMQ.
-- Se deben documentar todas las fases del desarrollo.
-- La entrega final debe incluir IP pública y archivo `.pem`.
+- Todo el sistema debe operar en Linux (WSL, contenedor o VM).
+- La comunicación REST se implementa en Go (GIN).
+- La lógica de negocio del MOM se implementa en C++.
+- La base de datos persistente es SQLite embebido.
+- gRPC se usa para toda comunicación entre nodos.
+- JWT se usa como esquema de autenticación de usuarios.
+- El despliegue puede ser local o simulado en la nube.
+- No se requiere una interfaz gráfica de usuario.
 
 ---
 
 ## 7. Identificación de usuarios y roles
 
-### Usuario Cliente
-- Usa API REST para enviar/recibir mensajes.
-- Crea y gestiona recursos propios (colas, tópicos).
-- Accede solo a su información.
+### Usuario Cliente (externo)
+- Se autentica usando REST.
+- Interactúa con colas y tópicos.
+- Recibe o envía mensajes.
+- Solo puede ver o modificar sus propios recursos.
 
-### Nodo MOM
-- Usa gRPC para replicar, particionar y sincronizar nodos.
-- Administra colas/tópicos internamente.
-- Gestiona la tolerancia a fallos y disponibilidad.
+### Nodo MOM (interno)
+- Expone servicios gRPC.
+- Ejecuta replicación y almacenamiento local.
+- Participa en la tolerancia a fallos del sistema.
 
-
+### API Gateway (interno)
+- Maneja autenticación y redirección.
+- Determina el nodo líder de un recurso.
+- Ejecuta replicación en cascada.
+- Interpreta respuestas para los clientes.
 
 ---
 
 ## 8. Diagramas complementarios
 
 ### Diagrama de Clases (UML)
-Representa las entidades principales del modelo de datos y sus relaciones.
+Describe las clases principales del backend MOM: `Usuario`, `Mensaje`, `Cola`, `Tópico`, `Persistencia`, `Broker`, etc.
 
-![ClasesDiagram](https://github.com/user-attachments/assets/73ebdbe2-3303-4112-8d00-040211ad5ffc)
+ [Insertar aquí el diagrama de clases actualizado]
 
 
 ### Diagrama de Actividades
-Describe el flujo detallado de procesos como el envío de mensajes.
+Describe el flujo de creación de colas, envío de mensajes y replicación.
 
-![ActividadesDiagram](https://github.com/user-attachments/assets/f93c5ee1-b0e0-4caf-86d8-1a6c4ee15cb3)
-
+👉 [Insertar aquí el diagrama de actividades]
 
 ### Diagrama de Contexto (C4 - Nivel 1)
-Visualiza la relación del sistema MOM con los actores y sistemas externos.
+Muestra el entorno del sistema: clientes, nodos MOM, servicios externos (GitHub, logs, etc.).
 
-![Contexto](https://github.com/user-attachments/assets/ee0671d5-149f-4505-bfff-4d761c400c6a)
+👉 [Insertar aquí el diagrama de contexto]
 
+---
+
+## 9. Criterios de aceptación
+
+- El sistema debe permitir crear y replicar colas/tópicos exitosamente.
+- Los mensajes deben ser entregados y almacenados con integridad.
+- Cada acción debe requerir un JWT válido.
+- El sistema debe continuar funcionando tras la falla de uno de los nodos.
+- El código debe ser portable, documentado y ejecutarse en entorno UNIX.
+
+---
+
+## 10. Consideraciones finales
+
+Este documento refleja fielmente el diseño y comportamiento real del sistema implementado.  
+Todo el desarrollo fue iterativo, probado con `Postman`, `Go`, `gRPC` y `C++`.  
+Se validó la replicación, autenticación, y consistencia de los datos.  
+Este sistema sirve como base para futuras mejoras como soporte para WebSockets, orden garantizado, encriptación TLS y monitoreo centralizado.
