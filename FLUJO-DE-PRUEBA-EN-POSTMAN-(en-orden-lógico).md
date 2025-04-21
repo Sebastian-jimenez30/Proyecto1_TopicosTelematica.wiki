@@ -1,8 +1,8 @@
 
 
-### ✅ A. REGISTRO Y LOGIN
+###  A. REGISTRO Y LOGIN
 
-#### 🔹 `POST /register`
+####  `POST /register`
 ```http
 POST http://localhost:8080/register
 Body (JSON):
@@ -12,7 +12,7 @@ Body (JSON):
 }
 ```
 
-#### 🔹 `POST /login`
+####  `POST /login`
 ```http
 POST http://localhost:8080/login
 Body (JSON):
@@ -22,16 +22,16 @@ Body (JSON):
 }
 ```
 
-🟢 Copia el `token` que recibes, lo usarás en todos los endpoints siguientes:
+ Copia el `token` que recibes, lo usarás en todos los endpoints siguientes:
 ```http
 Authorization: Bearer <token>
 ```
 
 ---
 
-### ✅ B. COLAS
+###  B. COLAS
 
-#### 🔹 `POST /colas`
+####  `POST /colas`
 ```http
 POST http://localhost:8080/colas
 Body:
@@ -40,7 +40,7 @@ Body:
 }
 ```
 
-#### 🔹 `POST /colas/cola_ventas/autorizar`
+####  `POST /colas/cola_ventas/autorizar`
 ```http
 POST http://localhost:8080/colas/cola_ventas/autorizar
 Body:
@@ -49,7 +49,7 @@ Body:
 }
 ```
 
-#### 🔹 `POST /colas/cola_ventas/enviar`
+####  `POST /colas/cola_ventas/enviar`
 ```http
 POST http://localhost:8080/colas/cola_ventas/enviar
 Body:
@@ -58,21 +58,21 @@ Body:
 }
 ```
 
-#### 🔹 `GET /colas/cola_ventas/consumir`
+####  `GET /colas/cola_ventas/consumir`
 ```http
 GET http://localhost:8080/colas/cola_ventas/consumir
 ```
 
-#### 🔹 `DELETE /colas/cola_ventas`
+####  `DELETE /colas/cola_ventas`
 ```http
 DELETE http://localhost:8080/colas/cola_ventas
 ```
 
 ---
 
-### ✅ C. TÓPICOS
+###  C. TÓPICOS
 
-#### 🔹 `POST /topicos`
+####  `POST /topicos`
 ```http
 POST http://localhost:8080/topicos
 Body:
@@ -81,12 +81,12 @@ Body:
 }
 ```
 
-#### 🔹 `POST /topicos/topico_noticias/suscribir`
+####  `POST /topicos/topico_noticias/suscribir`
 ```http
 POST http://localhost:8080/topicos/topico_noticias/suscribir
 ```
 
-#### 🔹 `POST /topicos/topico_noticias/publicar`
+####  `POST /topicos/topico_noticias/publicar`
 ```http
 POST http://localhost:8080/topicos/topico_noticias/publicar
 Body:
@@ -95,21 +95,21 @@ Body:
 }
 ```
 
-#### 🔹 `GET /topicos/topico_noticias/consumir`
+####  `GET /topicos/topico_noticias/consumir`
 ```http
 GET http://localhost:8080/topicos/topico_noticias/consumir
 ```
 
-#### 🔹 `DELETE /topicos/topico_noticias`
+####  `DELETE /topicos/topico_noticias`
 ```http
 DELETE http://localhost:8080/topicos/topico_noticias
 ```
 
 ---
 
-## 🛡️ Recordatorio importante
+##  Recordatorio importante
 
-✅ Para todos los endpoints protegidos, siempre incluye este encabezado:
+ Para todos los endpoints protegidos, siempre incluye este encabezado:
 
 ```
 Authorization: Bearer <token_que_recibiste_en_login>
