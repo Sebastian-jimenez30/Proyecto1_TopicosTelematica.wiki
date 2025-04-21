@@ -1,200 +1,143 @@
+
 # Documento de Diseño del Sistema (SDD)
 
-## Proyecto 1: Middleware Orientado a Mensajes (MOM)
+## Proyecto 1: Middleware Orientado a Mensajes (MOM)  
 Curso: ST0263 - Tópicos Especiales en Telemática  
 Universidad EAFIT - 2025-1  
 Fecha de entrega: 13 de abril de 2025
 
+---
+
 ## 1. Arquitectura General
 
-El sistema MOM será desarrollado con una arquitectura híbrida distribuida. Esta arquitectura no depende de un único nodo maestro. En su lugar, todos los nodos del sistema pueden asumir roles de liderazgo dependiendo del recurso que estén gestionando (una cola o un tópico). Esto permite alta disponibilidad, balanceo de carga, y una tolerancia a fallos sólida.
+El sistema MOM fue desarrollado como un **cluster distribuido** compuesto por tres nodos independientes, cada uno ejecutando su propio servidor gRPC en C++. La interacción con los clientes se realiza a través de un **API Gateway REST** implementado en Go, que balancea las solicitudes usando una función de **hashing determinista**.
 
-Cada nodo del sistema puede:
+Cada nodo MOM:
 
-- Exponer una API REST para recibir solicitudes de clientes.
-- Comunicarse con otros nodos mediante gRPC.
-- Gestionar recursos como colas y tópicos.
-- Almacenar mensajes en almacenamiento local.
-- Replicar sus recursos en otros nodos para asegurar redundancia.
+- Expone un servidor gRPC (`MomService`) para operar colas y tópicos.
+- Administra su propia base de datos SQLite local con persistencia completa.
+- Participa en la replicación activa en cascada para redundancia.
+- No mantiene comunicación directa entre nodos, la lógica de replicación es manejada desde el Gateway.
 
-El sistema será desplegado en instancias EC2 dentro de Amazon AWS, permitiendo pruebas y demostración de despliegue en la nube.
+---
 
 ## 2. Diagramas de Arquitectura
 
-### 2.1 Diagrama de Componentes
+### 2.1 Diagrama de Componentes (actualizado)
 
-Cada nodo MOM incluye los siguientes componentes internos:
+- **Gateway REST (Go):** Expuesto en `localhost:8080`, orquesta todas las peticiones.
+- **gRPC MOM Server (C++):** Uno por cada nodo (mom1:50051, mom2:50052, mom3:50053).
+- **Base de datos SQLite:** Independiente por nodo.
+- **Cluster Manager:** Determina el nodo responsable por recurso y maneja la replicación.
 
-- API REST Server: permite que los clientes interactúen con el middleware.
-- Gestor de Recursos: maneja las operaciones de creación, eliminación y listado de colas y tópicos.
-- Broker de Mensajes: administra el almacenamiento y entrega de mensajes.
-- gRPC Peer Manager: facilita la comunicación entre nodos MOM.
-- Replicador: se encarga de replicar mensajes y recursos en otros nodos.
-- Persistencia Local: maneja la base de datos o archivos donde se almacena la información.
+### 2.2 Despliegue
 
-![ComponentDiagram](https://github.com/user-attachments/assets/f4ec1c24-e26e-48d7-878f-8bb875d04d8e)
+El sistema puede ejecutarse en entornos locales o distribuidos en máquinas diferentes. Se prueba localmente en WSL/Linux. Cada servidor MOM escucha en un puerto gRPC diferente y el gateway se comunica con ellos.
 
-
-
-### 2.2 Diagrama de Despliegue
-
-Cada nodo MOM se ejecuta en una instancia EC2 de AWS. Los clientes acceden a los nodos a través de direcciones IP públicas o mediante un balanceador de carga. Internamente, las instancias se comunican entre sí dentro de una VPC (Virtual Private Cloud) usando direcciones privadas. Los datos se almacenan en volúmenes EBS conectados a cada nodo.
-
-![despliegueDiagram](https://github.com/user-attachments/assets/79de6964-fb7b-4887-8afa-44f92147f13b)
-
-
-### 2.3 Diagrama de Contenedores (C4 - Nivel 2)
-
-Este diagrama muestra cómo se separan los contenedores funcionales de alto nivel entre Go (API) y C++ (MOM), junto con sus tecnologías y roles.
-
-
-![Contenedores](https://github.com/user-attachments/assets/48470bf9-9177-4fa9-a510-52a47c41572b)
-
-
-### 2.4 Diagrama de Arquitectura Técnica General
-
-Representa los módulos funcionales, tecnologías clave, y su comunicación.
-
-![ArquitecturaDiagram](https://github.com/user-attachments/assets/ed2a541d-c4ef-459b-a356-53d26e82b708)
-
-
+---
 
 ## 3. Diseño de APIs
 
-### 3.1 API REST (Cliente ↔ Nodo MOM)
+### 3.1 API REST (Cliente ↔ Gateway)
 
-Los clientes interactúan con el sistema a través de una API RESTful que permite autenticación, gestión de recursos y envío/recepción de mensajes.
+- Autenticación: `POST /login`, `POST /register`
+- Colas:
+  - Crear: `POST /colas`
+  - Eliminar: `DELETE /colas/:nombre`
+  - Autorizar: `POST /colas/:nombre/autorizar`
+  - Enviar: `POST /colas/:nombre/enviar`
+  - Leer: `GET /colas/:nombre/consumir`
+  - Listar: `GET /colas`
+- Tópicos:
+  - Crear: `POST /topicos`
+  - Eliminar: `DELETE /topicos/:nombre`
+  - Suscribirse: `POST /topicos/:nombre/suscribir`
+  - Publicar: `POST /topicos/:nombre/publicar`
+  - Leer: `GET /topicos/:nombre/consumir`
+  - Listar: `GET /topicos`
 
-Operaciones soportadas:
+### 3.2 API gRPC (Gateway ↔ MOM)
 
-- Autenticación: `/auth/login`
-- Gestión de tópicos: `POST`, `GET`, `DELETE` en `/topics`
-- Gestión de colas: `POST`, `GET`, `DELETE` en `/queues`
-- Envío de mensajes: `POST` en `/topics/{name}/messages` o `/queues/{name}/messages`
-- Recepción de mensajes: `GET` en `/topics/{name}/messages` o `/queues/{name}/messages`
+Protocolo `mom.proto`, sin comunicación entre nodos directamente. Las operaciones definidas incluyen:
 
-### 3.2 API gRPC (Nodo MOM ↔ Nodo MOM)
+- `RegistrarUsuario`, `AutenticarUsuario`
+- `CrearCola`, `EliminarCola`, `AutorizarUsuarioCola`, `EnviarMensajeCola`, `ConsumirMensajeCola`, `ListarColas`
+- `CrearTopico`, `EliminarTopico`, `SuscribirseTopico`, `PublicarEnTopico`, `ConsumirDesdeTopico`, `ListarTopicos`
 
-Los nodos MOM se comunican entre sí usando gRPC para replicar mensajes, gestionar particiones y mantener el estado sincronizado. El archivo `mom_cluster.proto` define los siguientes servicios:
+---
 
-- `ReplicateTopic`
-- `ReplicateQueue`
-- `SyncMessage`
-- `Heartbeat`
-- `DiscoverResources`
+## 4. Estrategia de Particionamiento y Replicación
 
-Estas operaciones permiten la replicación segura y eficiente entre nodos distribuidos.
+### Particionamiento:
+- Cada recurso (`cola`, `tópico`) se asigna a un nodo responsable basado en:  
+  `nodo_id = hash(nombre) % total_nodos`
 
-## 4. Especificación de Endpoints
+### Replicación:
+- Toda operación de escritura (crear, publicar, autorizar...) se **replica automáticamente** a los dos nodos siguientes en orden circular.
+- Las réplicas son gestionadas por el Gateway mediante llamadas gRPC asíncronas (`go` concurrente).
 
-Todos los endpoints REST utilizan tokens JWT para autenticación. Los mensajes se transmiten en formato JSON, y los códigos de estado HTTP siguen los estándares usuales (`200 OK`, `201 Created`, `403 Forbidden`, `404 Not Found`, etc.).
+---
 
-Ejemplos:
+## 5. Mecanismos de Tolerancia a Fallos
 
-- Crear tópico:
-  - `POST /topics`
-  - Cuerpo: `{ "name": "notificaciones" }`
-- Enviar mensaje:
-  - `POST /topics/notificaciones/messages`
-  - Cuerpo: `{ "payload": "Hola", "headers": {"tipo": "alerta"} }`
+- Si un nodo responsable falla, las operaciones de lectura intentan usar el siguiente nodo disponible.
+- El gateway no almacena estado, pero replica cada operación crítica.
+- Los mensajes están replicados al menos en dos nodos distintos.
 
-## 5. Modelo de Datos
+---
 
-El modelo de datos del sistema incluye las siguientes entidades:
+## 6. Autenticación y Autorización
 
-- Usuario: nombre de usuario, contraseña hasheada, fecha de creación.
-- Tópico: nombre único, creador, nodos donde está replicado.
-- Cola: nombre único, creador, partición asignada.
-- Mensaje: identificador, payload, headers, timestamp, estado, partición, réplicas.
-- ReplicaStatus: estado de sincronización por nodo.
-- Log de eventos: trazabilidad de acciones como envío de mensajes.
+- Se utiliza JWT para identificar usuarios.
+- Tokens se replican en los tres nodos en la autenticación para permitir validación desde cualquier nodo.
+- Las operaciones de eliminación verifican que el usuario sea el creador del recurso.
+- Los tokens se almacenan en la base de datos junto con la fecha de expiración.
 
+---
 
-![ClasesDiagram](https://github.com/user-attachments/assets/da117e6c-0aaa-4a8f-a024-43090cf9932c)
+## 7. Modelo de Datos Persistente
 
+Se utiliza una base de datos SQLite en cada nodo con las siguientes tablas:
 
-Este modelo garantiza trazabilidad, control de propiedad y recuperación en caso de fallos.
+- `usuarios`: username, password_hash, token, expiración.
+- `colas`, `topicos`: nombre, creador_id, timestamp.
+- `mensajes`: contenido, canal, tipo, remitente, timestamp.
+- `autorizaciones`: usuario, cola, nivel.
+- `suscripciones`: usuario, topico.
+- `logs`: auditoría básica de acciones sensibles.
+- `offsets`: mensajes leídos por usuario en tópicos.
 
-## 6. Diagramas de Secuencia
+---
 
-### Envío de mensaje a tópico:
+## 8. Consideraciones Técnicas Adicionales
 
-1. El cliente envía el mensaje a un nodo MOM.
-2. El nodo valida si gestiona el tópico.
-3. Si no lo gestiona, reenvía la solicitud al nodo correspondiente.
-4. El nodo receptor almacena el mensaje y lo replica a otros nodos.
-5. Se devuelve confirmación al cliente.
+- Lenguajes: C++17 (MOM Core), Go 1.20+ (Gateway)
+- Base de datos: SQLite
+- Librerías:
+  - `grpc`, `protobuf`, `jwt-cpp`, `sqlite3` en C++
+  - `gin`, `grpc-go`, `jwt-go` en Go
+- La interacción es **sincrónica** en REST y gRPC.
+- No hay manejo de estado en el gateway; toda la lógica de sesión está en los nodos.
 
-![SecuenviaClienteNodoDiagram](https://github.com/user-attachments/assets/3e0df360-acb2-436b-8e04-f312803b6dea)
+---
 
+## 9. Limitaciones
 
-### Replicación entre nodos MOM:
+- No se implementó comunicación entre nodos directamente (p.ej. heartbeats).
+- No se usó mTLS en gRPC, aunque puede integrarse fácilmente.
+- No se implementó mecanismo de reintento automático o buffers.
 
-1. Nodo líder recibe un mensaje.
-2. Lo replica a las réplicas definidas vía gRPC.
-3. Las réplicas almacenan el mensaje.
-4. Responden al nodo líder con confirmación.
-5. El nodo líder registra el mensaje como replicado exitosamente.
+---
 
-![SecuanciaNodoNodoDiagram](https://github.com/user-attachments/assets/2cdd64f1-e07a-4a1b-bd64-8162c9eb43f0)
+## 10. Logs y Auditoría
 
-## 7. Estrategias de Particionamiento y Replicación
-
-El sistema utiliza una estrategia basada en hash para asignar particiones:
-
-`partition_id = hash(nombre_recurso) % total_particiones`
-
-Cada recurso es gestionado por un nodo líder y replicado en al menos un nodo adicional. La replicación ocurre mediante gRPC y requiere confirmación antes de considerar un mensaje como entregado.
-
-Esta estrategia permite escalabilidad, balanceo de carga y tolerancia a fallos.
-
-## 8. Mecanismos de Tolerancia a Fallos
-
-- Detección de fallos mediante heartbeats entre nodos.
-- Failover automático a réplicas si un nodo falla.
-- Replicación sincronizada antes de confirmar escritura.
-- Persistencia local para recuperación tras reinicio.
-- Reintentos y buffers en caso de caída de red.
-- Logs de operación para auditoría y reconstrucción de estado.
-
-## 9. Mecanismo de Autenticación y Autorización
-
-La autenticación se realiza mediante JWT. Los usuarios deben iniciar sesión usando `/auth/login`, y luego adjuntar el token a cada solicitud.
-
-La autorización se basa en propiedad: un usuario solo puede eliminar colas y tópicos que haya creado. El sistema registra cada acción sensible en un log de auditoría que incluye usuario, recurso, operación y estado.
-
-Entre nodos MOM, la seguridad puede implementarse mediante autenticación mútua TLS (mTLS) o tokens compartidos.
-
-## 10. Esquema de Persistencia
-
-Cada nodo MOM mantiene su propia base de datos local, la cual puede implementarse con SQLite o estructuras JSON.
-
-Datos persistidos incluyen:
-
-- Usuarios
-- Tópicos
-- Colas
-- Mensajes
-- Logs de eventos
-
-El sistema puede organizar los datos en carpetas por recurso, o emplear una base de datos embebida. En ambos casos, se asegura que los datos sobrevivan reinicios del sistema.
-
-Adicionalmente, los logs de auditoría pueden ser centralizados en una base de datos para monitoreo y análisis, aunque esto es opcional.
-
-Ejemplo de log de evento:
+Cada acción crítica es registrada:
 
 ```json
 {
-  "event_type": "send_message",
-  "user": "usuario1",
-  "resource": "notificaciones",
-  "timestamp": "2025-03-25T13:16:00Z",
-  "details": {
-    "status": "ok",
-    "message_id": "uuid"
-  }
+  "tipo_evento": "crear_cola",
+  "usuario": "sebastian",
+  "recurso": "notificaciones",
+  "timestamp": "2025-04-12T20:45:00Z"
 }
 ```
-
-Estos logs permiten trazabilidad completa y detección de errores o mal uso del sistema.
-
