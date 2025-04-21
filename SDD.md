@@ -118,20 +118,12 @@ Se utiliza una base de datos SQLite en cada nodo con las siguientes tablas:
 - Librerías:
   - `grpc`, `protobuf`, `jwt-cpp`, `sqlite3` en C++
   - `gin`, `grpc-go`, `jwt-go` en Go
-- La interacción es **sincrónica** en REST y gRPC.
-- No hay manejo de estado en el gateway; toda la lógica de sesión está en los nodos.
+
+
 
 ---
 
-## 9. Limitaciones
-
-- No se implementó comunicación entre nodos directamente (p.ej. heartbeats).
-- No se usó mTLS en gRPC, aunque puede integrarse fácilmente.
-- No se implementó mecanismo de reintento automático o buffers.
-
----
-
-## 10. Logs y Auditoría
+## 9. Logs y Auditoría
 
 Cada acción crítica es registrada:
 
